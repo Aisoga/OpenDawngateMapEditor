@@ -1,10 +1,5 @@
 # Map Editor for OpenDawngate
 
-> **Version 0.4.0, described here, can't be downloaded yet.** It needs the OpenDawngateServer release after v1.3 and
-> comes out together with it. Until then use
-> [version 0.3.0](https://github.com/Aisoga/OpenDawngateMapEditor/releases/tag/v0.3.0), which works with v1.3 and is
-> installed as [its own instructions](https://github.com/Aisoga/OpenDawngateMapEditor/tree/v0.3.0#readme) say.
-
 Make your own maps for [OpenDawngateServer](https://github.com/Aisoga/OpenDawngateServer), the server that makes the
 2014 MOBA Dawngate playable again. You draw the map from above, see it in 3-D, and press *Test Map* to play it in the
 game against bots, without a server of your own. It is a window that the launcher opens.
@@ -16,8 +11,8 @@ applies.
 
 ## What you need
 
-- An [OpenDawngateServer release](https://github.com/Aisoga/OpenDawngateServer/releases) **newer than v1.3**, with the
-  game installed. v1.3 and older don't know this version of the editor. If you haven't played on **This PC** yet, do
+- An [OpenDawngateServer release](https://github.com/Aisoga/OpenDawngateServer/releases), **v1.4 or newer**, with the
+  game installed. Older ones don't know this version of the editor. If you haven't played on **This PC** yet, do
   that once first: then you know that the game runs.
 - The editor's zip, `OpenDawngateMapEditor-<version>.zip`, from this project's *Releases* page.
 
