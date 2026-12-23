@@ -6,8 +6,8 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body {
-  display: grid; grid-template-columns: 262px minmax(0, 1fr) 340px; grid-template-rows: 26px 38px minmax(0, 1fr) 24px;
-  grid-template-areas: "menu menu menu" "tool tool tool" "left center dock" "status status status";
+  display: grid; grid-template-columns: 262px minmax(0, 1fr) 340px; grid-template-rows: 32px 26px 38px minmax(0, 1fr) 24px;
+  grid-template-areas: "strip strip strip" "menu menu menu" "tool tool tool" "left center dock" "status status status";
   background: var(--bg); color: var(--text); font: 13px/1.35 "Segoe UI", system-ui, sans-serif;
 }
 .hidden { display: none !important; }
@@ -41,7 +41,7 @@ a.lnk:hover { text-decoration: underline; }
 #menubar .m:hover, #menubar .m.open { background: var(--on); }
 #menuLayer { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
 .menu { position: absolute; pointer-events: auto; min-width: 250px; background: #252a32; border: 1px solid #44505f;
-  border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.5); padding: 4px 0; max-height: calc(100vh - 70px); overflow: auto; }
+  border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.5); padding: 4px 0; max-height: calc(100vh - 102px); overflow: auto; }
 .menu .it { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 26px; position: relative; cursor: default;
   white-space: nowrap; }
 .menu .it:hover, .menu .it.open { background: var(--on); }
@@ -67,6 +67,10 @@ a.lnk:hover { text-decoration: underline; }
 #toolbar .seg button:first-child { border-radius: 3px 0 0 3px; }
 #toolbar .seg button:last-child { border-radius: 0 3px 3px 0; border-left: none; }
 #toolbar button.test { background: #1d4430; border-color: #2f6b4a; }
+@media (max-width: 1150px) { /* the window at its smallest: the check's badge stays in sight (the strip has the map's name) */
+  #toolbar .mapname, #toolbar .ic { display: none; }
+  #toolbar button { padding-left: 7px; padding-right: 7px; }
+}
 #checkState { cursor: pointer; }
 .mapname { color: var(--dim); margin-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -103,9 +107,13 @@ a.lnk:hover { text-decoration: underline; }
 #toolHint { position: absolute; left: 8px; top: 4px; right: 8px; margin: 0; pointer-events: none; z-index: 2;
   text-shadow: 0 0 3px #000; }
 #messages { height: 130px; flex: none; border-top: 1px solid var(--line); background: #121418; display: flex; flex-direction: column; }
+#messages.haserr { height: auto; min-height: 130px; max-height: 60%; }
 #messages .mhead { font-size: 11px; color: var(--dim); padding: 2px 8px; display: flex; justify-content: space-between;
   align-items: center; border-bottom: 1px solid var(--line); }
 #messages .mhead button { padding: 0 6px; font-size: 10px; }
+#testError { padding: 5px 8px; border-left: 3px solid var(--err); background: #3a1d21; color: #ffd9d9; font-size: 13px; overflow-wrap: anywhere;
+  overflow: auto; flex: 0 1 auto; user-select: text; }
+#log button { font: 11px "Segoe UI", sans-serif; padding: 0 8px; margin-left: 8px; }
 #log { font: 12px Consolas, monospace; padding: 4px 8px; white-space: pre-wrap; overflow: auto; flex: 1; }
 #log .err { color: var(--err); }
 #log .ok { color: var(--ok); }
@@ -116,8 +124,8 @@ a.lnk:hover { text-decoration: underline; }
 .view3d .c3d:focus { outline: none; }
 .view3d .ov3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .view3d .status3d { display: none; }
-body.full3d { grid-template-columns: 0 1fr 0; grid-template-rows: 0 0 1fr 0; }
-body.full3d #menubar, body.full3d #toolbar, body.full3d #left, body.full3d #dock, body.full3d #status,
+body.full3d { grid-template-columns: 0 1fr 0; grid-template-rows: 0 0 0 1fr 0; }
+body.full3d #estrip, body.full3d #menubar, body.full3d #toolbar, body.full3d #left, body.full3d #dock, body.full3d #status,
 body.full3d #messages, body.full3d #toolHint { display: none !important; }
 
 /* the docked palettes */
@@ -219,11 +227,19 @@ label.ck { display: inline-flex; align-items: center; gap: 4px; margin-right: 8p
 #status .fail { color: var(--err); }
 #st4flash { color: var(--err); overflow: hidden; text-overflow: ellipsis; }
 #st4flash.tip { color: var(--accent); }
-#testState { padding: 0 7px; }
+#testState { padding: 0 7px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+/* while a test runs its part is the widest: the step in words, the quieter line, the bar at the bottom */
+#status.testing { grid-template-columns: minmax(0, .9fr) minmax(0, .5fr) minmax(0, .5fr) auto minmax(0, 2.6fr); }
+#status.testing > span:last-child { position: relative; }
+#status.testing #testState { max-width: 60%; }
+#status.testing #st4flash { flex: none; max-width: 40%; }
+#testNote { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+#testBar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line); }
+#testBar i { display: block; height: 100%; width: 0; background: var(--warn); transition: width .2s linear; }
 
 /* windows: the Map menu's and the Advanced menu's panels, the Map Check */
 #windows { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
-.win { position: absolute; pointer-events: auto; top: 76px; right: 352px; width: 380px; max-height: calc(100vh - 120px);
+.win { position: absolute; pointer-events: auto; top: 108px; right: 352px; width: 380px; max-height: calc(100vh - 152px);
   display: flex; flex-direction: column; background: #252a32; border: 1px solid #44505f; border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 .win > .wh { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--line);
@@ -241,7 +257,6 @@ label.ck { display: inline-flex; align-items: center; gap: 4px; margin-right: 8p
 #botsInfo.warn { color: var(--warn); }
 
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; min-width: 380px; }
-dialog::backdrop { background: rgba(0,0,0,.45); }
 dialog label { display: block; margin: 6px 0; }
 dialog input, dialog select { width: 100%; }
 dialog menu { display: flex; justify-content: flex-end; gap: 6px; padding: 0; }

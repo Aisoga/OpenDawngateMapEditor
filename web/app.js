@@ -53,7 +53,7 @@ const ED = {
     head.addEventListener('mousedown', e => { // drag the window by its title
       if (e.target.tagName === 'BUTTON') return;
       const r = sec.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
-      const mv = ev => { sec.style.left = (r.left + ev.clientX - x0) + 'px'; sec.style.top = Math.max(0, r.top + ev.clientY - y0) + 'px'; sec.style.right = 'auto'; };
+      const mv = ev => { sec.style.left = (r.left + ev.clientX - x0) + 'px'; sec.style.top = Math.max(32, r.top + ev.clientY - y0) + 'px'; sec.style.right = 'auto'; };
       const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
       window.addEventListener('mousemove', mv);
       window.addEventListener('mouseup', up);
@@ -114,7 +114,7 @@ const ED = {
 };
 
 const S = {
-  config: null, pkg: null, doc: null, base: null, savedJSON: null, undo: [], redo: [],
+  config: null, pkg: null, doc: null, opening: null, base: null, savedJSON: null, undo: [], redo: [], // opening: another object each time a map is opened
   sel: null, hover: null, hoverFinding: null, tool: 'select', drawing: null, drag: null,
   // the Terrain tab's Apply Cliff: the kind a new shape gets (wall, open, chasm, water = a chasm with water, island,
   // bush) the Terrain tab draws, and the draw mode it and the textures share (brush, polygon, circle, path); the Units tab's + Well or + Mine
@@ -163,10 +163,11 @@ function setLaneWidth(v, input) {
 
 // log writes a line into the Messages window (View > Messages, closed by default); an error also flashes in the status
 // bar's last part for a few seconds
-function log(msg, cls) {
+function log(msg, cls, act) { // act: {t, fn}, a button behind the line
   const d = document.createElement('div');
   if (cls) d.className = cls;
   d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  if (act) d.append(h('button', { onclick: act.fn }, act.t));
   $('log').prepend(d);
   if (cls === 'err' || cls === 'tip') { // the status bar shows these for a while; a tip is guidance, not an error
     const f = $('st4flash');
@@ -178,14 +179,22 @@ function log(msg, cls) {
   }
 }
 
+// showMessages opens the Messages window, for what must be read or needs its button
+function showMessages() {
+  if (!$('messages').classList.contains('hidden')) return;
+  $('messages').classList.remove('hidden');
+  resize();
+}
+
+const SILENT = 'Start-Client doesn\'t answer'; // the calls' error when nothing answers (_status 0)
 async function api(method, url, body) {
   const opt = { method, headers: {} };
   if (body !== undefined) {
     opt.body = typeof body === 'string' ? body : JSON.stringify(body);
     opt.headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(url, opt);
-  let data = null;
+  let res, data = null;
+  try { res = await WIN.call(url, opt); } catch (e) { return { ok: false, error: SILENT, _status: 0 }; }
   try { data = await res.json(); } catch (e) { data = { error: res.statusText }; }
   data._status = res.status;
   return data;
@@ -256,6 +265,7 @@ function updateDirty() {
   $('readOnly').classList.toggle('hidden', !S.doc || !S.delivered);
   if (S.delivered) $('readOnly').title = S.delivered.why + ' (File > Save as My Own Copy)';
   $('mapName').textContent = S.doc ? S.pkg + (S.doc.display ? ' (' + S.doc.display + ')' : '') : '';
+  WIN.title($('mapName').textContent, dirty);
   updateTestButton();
   return dirty;
 }
@@ -305,7 +315,7 @@ function insertKnot(li, k) {
 // - two -> one: a lane that is its own mirror walked back must pass the centre, so lane 1 keeps its base exit (its
 //   first knot, and its second while that is on team 1's half) and runs through the centre (0, 0) to their mirrors
 //   (its corridor shape follows; one is added when it has none); lane 2 and the shapes that follow it go; Bindings placed by hand go back
-//   to "auto" (they stood on the old routes); the confirm names what is replaced.
+//   to "auto" (they stood on the old routes); the question names what is replaced.
 // - one -> two: lane 2 is the lane's mirror walked back (each shape that follows lane 1 gets a twin for lane 2), so both start on the same path (as on the second original
 //   map: Bindings on one lane are enough there); dragging lane 1's knots parts them (each partner follows mirrored).
 // eachLaneShapeList calls fn with every list of shapes that may follow a lane: terrain.shapes and each ground layer's
@@ -319,7 +329,7 @@ function eachLaneShape(d) { // the shapes with a "lane"; a ground layer's marked
   if (d.ground && Array.isArray(d.ground.layers)) d.ground.layers.forEach(l => (l && Array.isArray(l.shapes) ? l.shapes : []).forEach(s => { if (s && s.lane !== undefined) out.push({ lane: s.lane, layer: true }); }));
   return out;
 }
-function setLaneCount(n) {
+function setLaneCount(n, sure) { // sure: the question was answered
   const L = lanes();
   if (!S.doc || !L.length || L.length === n || (n !== 1 && n !== 2)) return false;
   const b = S.doc.base || {}, explicit = !!b.bindings && typeof b.bindings === 'object';
@@ -330,8 +340,10 @@ function setLaneCount(n) {
     if (ks.length > exit.length) lost.push(`lane ${l1.id}'s route past its base exit (${ks.length - exit.length} knots)`);
     lost.push('lane ' + L.filter(l => l !== l1).map(l => l.id).join(', '));
     if (explicit) lost.push('the Bindings you placed (back to "auto")');
-    if (ks.length > exit.length || explicit) {
-      if (!confirm('One lane through the centre: ' + lost.join('; ') + ' will be replaced; the lane\'s corridor follows its new route. Go on?')) return false;
+    if ((ks.length > exit.length || explicit) && !sure) {
+      WIN.ask({ title: 'One lane through the centre?', text: ['This replaces ' + lost.join('; ') + '.', 'The lane\'s corridor follows its new route.'],
+        buttons: [{ v: '', t: 'Cancel' }, { v: 'yes', t: 'Make it one lane', primary: true }] }).then(yes => { if (yes) setLaneCount(n, true); });
+      return false;
     }
     const knots = exit.concat([[0, 0]], exit.slice().reverse().map(mir));
     edit(d => {
@@ -1957,6 +1969,7 @@ function h(tag, attrs, ...kids) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v; // the page's policy refuses a style written as an attribute
     else if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v === true ? '' : v);
   }
   appendAll(el, ...kids);
@@ -2249,6 +2262,7 @@ async function runCheck() {
   setBadge('checking...', 'busy');
   let res;
   const sent = snapshot();
+  await KEPT.back(pkg, sent); // a painted picture an undo names again, or the check misses it
   try { res = await api('POST', '/api/check/' + pkg, sent); } catch (e) { res = { error: String(e) }; }
   if (seq !== S.checkSeq || pkg !== S.pkg) return; // a newer edit is being checked
   if (res.placed !== undefined) { // what the props place (mapc props), and the entries it was placed from
@@ -2403,85 +2417,170 @@ async function loadState() {
   if (S.config.pageError) log(S.config.pageError, 'err'); // the backend serves an error page instead; a page kept open
   updateDirty();
 }
+// lookAgain: whether Test can start, and why not, changes while the page is open (a game or a server started
+// elsewhere), and so do the maps
+async function lookAgain() {
+  if (document.hidden || lookAgain.busy) return;
+  lookAgain.busy = true;
+  const c = await api('GET', '/api/state');
+  lookAgain.busy = false;
+  if (!c.test) return;
+  const was = S.config && JSON.stringify(S.config.test);
+  S.config = c;
+  if (JSON.stringify(c.test) === was) return;
+  updateTestButton();
+  ED.emit('badge');
+}
 
-async function openMap(pkg) {
-  if (S.doc && updateDirty() && !confirm('Discard the unsaved changes to ' + S.pkg + '?')) return;
-  const res = await api('GET', '/api/map/' + pkg);
+// leaveMap asks about the open map's unsaved changes; true when it may be left (another map, New, the window's close)
+async function leaveMap() {
+  let pkg = S.pkg;
+  while (S.doc && updateDirty()) { // again when something was changed while the save waited
+    pkg = S.pkg;
+    const own = !S.delivered;
+    const a = await WIN.ask({ key: 'leave', title: own ? 'Save your changes?' : 'Keep your changes?',
+      text: [$('mapName').textContent + ' has changes that aren\'t saved.'].concat(own ? [] : 'The map is from a server and can\'t be saved itself, but you can make your own copy with your changes in it.'),
+      buttons: [{ v: 'no', t: 'Don\'t save', gap: true }, { v: '', t: 'Cancel' }, own ? { v: 'save', t: 'Save', primary: true } : { v: 'copy', t: 'Make my own copy', primary: true }] });
+    if (!a) return false;
+    if (a === 'no') break;
+    if (!(await (a === 'copy' ? newDialog(true) : save()))) return false;
+  }
+  KEPT.left(pkg);
+  return true;
+}
+WIN.hooks.close = leaveMap;
+WIN.hooks.unsaved = () => !!S.doc && !!updateDirty();
+
+// openMap opens a map; left: the open map's document that may be left (it was asked about, or is in the copy)
+async function openMap(pkg, left) {
+  let res;
+  do { // again when something was changed while the answer was awaited
+    if (left === undefined || (S.doc && snapshot() !== left)) {
+      if (!(await leaveMap())) return;
+      left = S.doc ? snapshot() : '';
+    }
+    res = await api('GET', '/api/map/' + pkg);
+  } while (S.doc && snapshot() !== left);
   if (res.error) { log(res.error, 'err'); return; }
   let doc;
   try { doc = JSON.parse(res.text); } catch (e) { log(pkg + '/map.json does not parse: ' + e.message, 'err'); return; }
   if (res.delivered) log(res.delivered.why);
-  Object.assign(S, { pkg, doc, base: res.sha256, savedJSON: JSON.stringify(doc), undo: [], redo: [], sel: null,
+  Object.assign(S, { pkg, doc, opening: {}, base: res.sha256, savedJSON: JSON.stringify(doc), undo: [], redo: [], sel: null,
     delivered: res.delivered || null,
     report: null, preview: null, images: null, img: null, imgFile: '', drawing: null, placed: null, placedFrom: null });
   history.replaceState(null, '', '?open=' + encodeURIComponent(pkg) + (location.search.includes('selftest') ? '&selftest=' + new URLSearchParams(location.search).get('selftest') : ''));
   fit();
   changed(true);
   ED.emit('open', pkg);
-  await runCheck();
+  const check = runCheck();
+  await KEPT.offer(); // work from a time the window had to close
+  await check;
 }
 
-async function save(force) {
+// save writes the document as it is now. The answer can take long (a check, a bake or an export of this map goes first)
+// and the page can be edited meanwhile, so what counts as saved is what was sent, and only while the map is still open.
+let saving = null; // the save under way: the next one waits for its answer, which has the file's new hash
+async function save() {
   if (!S.doc) return;
   if (S.delivered) { log(S.delivered.why, 'err'); return; }
-  const res = await api('POST', `/api/save/${S.pkg}?base=${S.base}${force ? '&force=1' : ''}`, snapshot());
+  const opening = S.opening;
+  while (saving) await saving;
+  if (S.opening !== opening) return;
+  saving = saveNow(opening).finally(() => { saving = null; });
+  return saving;
+}
+async function saveNow(opening, force) {
+  const pkg = S.pkg, sent = snapshot(), base = S.base;
+  const wrong = await KEPT.saving(pkg, S.savedJSON, sent);
+  if (wrong) { log('The map wasn\'t saved: ' + wrong, 'err'); showMessages(); return; }
+  const res = await api('POST', `/api/save/${pkg}?base=${base}${force ? '&force=1' : ''}`, sent);
   if (res._status === 409) {
-    if (confirm(res.error + '. Overwrite it?')) return save(true);
-    return;
+    const a = await WIN.ask({ title: 'The map\'s file was changed', text: [`${pkg}/map.json was changed outside the editor since you opened it.`, 'Overwriting it replaces what is in the file with your version.'],
+      buttons: [{ v: '', t: 'Cancel' }, { v: 'yes', t: 'Overwrite it', primary: true }] });
+    return a && S.opening === opening ? saveNow(opening, true) : undefined;
   }
-  if (!res.ok) { log('save: ' + res.error, 'err'); return; }
-  S.base = res.sha256;
-  S.savedJSON = snapshot();
-  updateDirty();
-  log(res.written ? `saved ${S.pkg}/map.json (sha256 ${res.sha256.slice(0, 12)})` : `${S.pkg}/map.json unchanged, not written`, 'ok');
-  ED.emit('saved', S.pkg);
+  if (!res.ok) { log('save: ' + res.error, 'err'); showMessages(); return; }
+  const here = S.opening === opening;
+  if (here) {
+    S.base = res.sha256;
+    S.savedJSON = sent;
+    updateDirty();
+  }
+  log(res.written ? `saved ${pkg}/map.json (sha256 ${res.sha256.slice(0, 12)})` : `${pkg}/map.json unchanged, not written`, 'ok');
+  KEPT.saved(pkg, res.removed);
+  if (here) ED.emit('saved', pkg);
   return res;
 }
 
 // build: File > Build; noMesh (Advanced > Build without the PhysX Mesh) leaves the cooked mesh out
 async function build(noMesh) {
   if (!S.doc) return;
-  if (updateDirty() && !S.delivered) { if (!confirm('Build reads the saved package. Save first?')) return; await save(); }
-  log(`building ${S.pkg}...`);
-  const res = await api('POST', `/api/build/${S.pkg}?mesh=${noMesh === true ? 0 : 1}`);
+  const pkg = S.pkg;
+  if (updateDirty() && !S.delivered) {
+    const a = await WIN.ask({ title: 'Save and build?', text: 'The map is built as it is saved, and it has changes that aren\'t saved yet.',
+      buttons: [{ v: '', t: 'Cancel' }, { v: 'yes', t: 'Save and build', primary: true }] });
+    if (!a || !(await save())) return;
+  }
+  log(`building ${pkg}...`);
+  const res = await api('POST', `/api/build/${pkg}?mesh=${noMesh === true ? 0 : 1}`);
   const r = res.result;
-  if (res.exit === 0 && r && r.ok) log(`built ${r.archive}: ${r.bytes} bytes, sha256 ${r.sha256.slice(0, 16)}${r.mesh ? '' : ' (no mesh)'}`, 'ok');
+  if (res.exit === 0 && r && r.ok) log(`built ${r.archive}: ${r.bytes} bytes, sha256 ${r.sha256.slice(0, 16)}${r.mesh ? '' : ' (no mesh)'}`, 'ok', { t: 'Show the folder', fn: () => showFolder(pkg, 'build') });
   else log('build: ' + ((r && r.error) || res.error || 'failed'), 'err');
+  showMessages(); // the result and its button
+}
+// showFolder opens the folder Build ('build') or the ground's export ('ground') wrote to
+async function showFolder(pkg, what) {
+  const res = await api('POST', '/api/show/' + pkg, { what });
+  if (res.error) { log(res.error, 'err'); showMessages(); }
 }
 
-// Test: a practice match on the saved map, in the game of the Start-Client that serves the page (Start-Client.exe
-// --editor): mapc check of the saved package, the running game closed, This PC's server stopped (it starts again at
-// the login with this map), the game copy set up again, the game started with This PC preselected. Each Test starts
-// the game again on the saved version (the game reads its maps only at its start); Stop closes the game. The log
-// follows the phases and the Test's own lines (GET /api/test: test, tail).
-const TEST_PHASES = { check: 'checking the saved map', closing: 'closing the game', server: "stopping This PC's server",
-  setup: 'setting up the game copy', starting: 'starting the game', playing: 'the game runs', done: 'over' };
+// Test: a practice match on the saved map, in the game, started by the Start-Client that serves the page. Each Test
+// starts the game anew on the saved version (the game reads its maps only at its start); Stop closes it. The backend
+// checks the map before it answers, then says each step in words (GET /api/test: test.text, note, pct), shown in the
+// status bar; its lines (tail) go into the Messages window. An error stays there until the next Test.
 async function testMap() {
-  if (!S.doc || !S.pkg) return;
-  if (updateDirty()) { if (!confirm('Test plays the saved map. Save first?')) return; if (!(await save())) return; }
+  if (!S.doc || !S.pkg || S.testAsked) return;
+  let pkg = S.pkg;
+  if (updateDirty()) {
+    const own = !S.delivered;
+    const a = await WIN.ask({ title: own ? 'Save and test?' : 'Test your changes?', text: own ? 'The game plays the map as it is saved, and it has changes that aren\'t saved yet.' :
+      'The game plays the map as it is saved. This one is from a server and can\'t be saved itself, but you can make your own copy with your changes in it.',
+    buttons: [{ v: '', t: 'Cancel' }, { v: 'yes', t: own ? 'Save and test' : 'Make my own copy', primary: true }] });
+    if (!a || !(await (own ? save() : newDialog(true)))) return;
+    if (!own) pkg = S.pkg; // the copy
+  }
   const again = S.test && S.test.running;
-  const res = await api('POST', '/api/test/' + S.pkg);
-  if (!res.ok) { log('test: ' + res.error, 'err'); return; }
+  testError('');
+  S.testAsked = true; // until the answer: the map is being checked
+  updateTestButton();
+  const res = await api('POST', '/api/test/' + pkg);
+  S.testAsked = false;
+  if (!res.ok) { testError(res.error); log('test: not started'); updateTestButton(); lookAgain(); return; }
   S.test = res.test;
   S.testSeen = '';
   S.testLines = 0;
-  log(`test ${res.test.name}: ${again ? 'the game closes and starts again on the saved version' : 'the game starts in a moment'};` +
-    ' log in on This PC with any name, then PLAY, PRACTICE DAWNGATE', 'ok');
+  log(`test ${res.test.name}: ${again ? 'the game closes and starts again on the saved version' : 'the game starts in a moment'}`, 'ok');
   updateTestButton();
   if (!S.testPolling) pollTest();
 }
 async function stopTest() {
-  const force = S.test && S.test.stopped && confirm('The game is still closing. End it at once?');
+  let force = false;
+  if (S.test && S.test.stopped) {
+    force = await WIN.ask({ title: 'End the game at once?', text: 'It is still closing.', buttons: [{ v: '', t: 'Wait' }, { v: 'yes', t: 'End it now', primary: true }] });
+    if (!force) return;
+  }
   const res = await api('POST', '/api/test-stop' + (force ? '?force=1' : ''));
   log(res.ok ? 'test: stopping (the game closes)' : 'stop: ' + res.error, res.ok ? '' : 'err');
 }
 async function pollTest(quiet) {
   S.testPolling = true;
-  let res;
-  try { res = await api('GET', '/api/test'); } catch (e) { res = {}; }
-  const t = res && res.test;
-  if (!t) { S.testPolling = false; return; }
-  if (quiet && !t.running) { S.test = t; S.testPolling = false; updateTestButton(); return; } // an earlier Test's result
+  const res = await api('GET', '/api/test'), t = res.test;
+  if (!t) {
+    if (res._status === 0 && S.test && S.test.running) { setTimeout(pollTest, 1500); return; } // no answer: the Test may go on
+    S.testPolling = false;
+    return;
+  }
+  if (quiet && !t.running) { S.test = t; S.testPolling = false; if (t.error) testError(t.error, true); updateTestButton(); return; } // an earlier Test's result
   if (!S.test || S.test.name !== t.name) { S.testSeen = ''; S.testLines = 0; }
   S.test = t;
   // the Test's own lines since the last poll (the backend keeps its last ones)
@@ -2489,36 +2588,54 @@ async function pollTest(quiet) {
   if (tail.length < (S.testLines || 0)) S.testLines = 0;
   for (const l of tail.slice(S.testLines || 0)) log(`  ${l}`, /FAILED/.test(l) ? 'err' : '');
   S.testLines = tail.length;
-  const line = (TEST_PHASES[t.phase] || t.phase) + (t.stopped && t.running ? ' (stopping)' : '');
+  const line = t.text || t.phase;
   if (line !== S.testSeen) { S.testSeen = line; log(`test ${t.name}: ${line}`); }
   updateTestButton();
-  if (t.running) { setTimeout(pollTest, 1500); return; }
+  if (t.running) { setTimeout(pollTest, 800); return; }
   S.testPolling = false;
-  if (t.error) log(`test ${t.name}: ${t.error}`, 'err');
-  else log(`test ${t.name}: over${t.stopped ? ' (stopped)' : ''}`, 'ok');
+  if (t.error) { testError(t.error); log(`test ${t.name}: failed`); } else log(`test ${t.name}: over${t.stopped ? ' (stopped)' : ''}`, 'ok');
+  updateTestButton();
+  lookAgain();
+}
+// testError shows why a Test failed, whole and above the messages, until the next one ('' takes it away)
+function testError(text, quiet) {
+  S.testError = text;
+  $('testError').textContent = text;
+  $('testError').classList.toggle('hidden', !text);
+  $('messages').classList.toggle('haserr', !!text);
+  if (text && !quiet) { showMessages(); resize(); }
 }
 function updateTestButton() {
-  const b = $('btnTest'), stop = $('btnTestStop'), state = $('testState');
-  const on = S.config && S.config.test && S.config.test.enabled, run = S.test && S.test.running;
-  const starting = run && S.test.phase !== 'playing'; // one Test at a time until its game runs
-  b.innerHTML = '<i class="ic">&#x25B6;</i>' + (run && !starting ? 'Test Again' : 'Test Map');
-  b.disabled = !S.doc || !on || starting;
+  const b = $('btnTest'), state = $('testState'), note = $('testNote'), bar = $('testBar');
+  const on = S.config && S.config.test && S.config.test.enabled, t = S.test, run = !!(t && t.running), wait = !!S.testAsked;
+  const starting = run && t.phase !== 'running'; // one Test at a time until its game runs
+  b.innerHTML = '<i class="ic">&#x25B6;</i>' + (wait ? 'Checking the map\u2026' : run && !starting ? 'Test Again' : 'Test Map');
+  b.disabled = !S.doc || !on || starting || wait;
   b.title = !on ? (S.config && S.config.test && S.config.test.reason) || ''
-    : starting ? 'A Test is starting: wait until the game runs, or press Stop'
-      : run ? 'Save, then close the game and start it again on the saved version'
-        : 'Test Map (Ctrl+F9): save, then play this map in the game: log in on This PC, then PLAY, PRACTICE DAWNGATE';
-  stop.classList.toggle('hidden', !run);
-  state.classList.toggle('hidden', !S.test);
-  if (S.test) {
-    state.textContent = 'test: ' + (TEST_PHASES[S.test.phase] || S.test.phase);
-    state.className = 'badge' + (run ? ' busy' : S.test.error ? ' fail' : ' ok');
-  }
+    : wait ? 'The map is being checked, then the game starts'
+      : starting ? (t.phase === 'ending' ? 'The test is ending' : 'A test is starting: wait until the game runs, or press Stop')
+        : run ? 'Closes the test\'s game and starts it anew on the saved version'
+          : 'Test Map (Ctrl+F9): play this map in the game on this PC';
+  $('btnTestStop').classList.toggle('hidden', !run);
+  $('status').classList.toggle('testing', run);
+  state.classList.toggle('hidden', !run && !t && !S.testError);
+  const pct = run && t.pct >= 0 ? Math.min(100, t.pct) : -1;
+  state.textContent = run ? (t.text || t.phase) + (pct >= 0 ? ` (${pct}%)` : '') : S.testError ? 'the test failed' : 'test: over';
+  state.title = run ? state.textContent + (t.note ? '\n' + t.note : '') : S.testError ? S.testError + '\n(click: the Messages)' : '';
+  state.className = 'badge' + (!run && !t && !S.testError ? ' hidden' : run ? ' busy' : S.testError ? ' fail' : ' ok');
+  note.textContent = note.title = (run && t.note) || '';
+  note.classList.toggle('hidden', !note.textContent);
+  bar.classList.toggle('hidden', pct < 0);
+  bar.firstChild.style.width = Math.max(0, pct) + '%';
 }
 
 // New from template: the page's templates (source "templates") and the maps folder's packages ("maps"); the
 // option's value is "<source>:<pkg>". Save as my own copy (own) is the same dialog on the open delivered package:
 // the copy is made from it, then the page's document, edits and all, is saved into the copy under the new names.
-function newDialog(own) {
+// The promise: whether the map was made (Cancel: false).
+let newDone = () => {};
+async function newDialog(own) {
+  if (!own && S.doc && updateDirty() && !(await leaveMap())) return false;
   const sel = $('newTemplate');
   sel.textContent = '';
   const groups = [['templates', 'Templates', (S.config && S.config.templates) || []], ['maps', 'Your maps folder', (S.config && S.config.maps) || []]];
@@ -2532,8 +2649,11 @@ function newDialog(own) {
   $('dlgNew').dataset.own = own ? '1' : '';
   $('dlgNew').querySelector('h2').textContent = own ? 'Save ' + S.pkg + ' as my own copy' : 'New map from a template';
   newFieldErr('', '');
-  $('dlgNew').showModal();
+  $('dlgNew').returnValue = '';
+  WIN.modal($('dlgNew'));
+  return new Promise(done => { newDone = done; });
 }
+$('dlgNew').addEventListener('close', () => { if ($('dlgNew').returnValue !== 'ok') newDone(false); });
 // New's refusal at its field (EDNEWNAME): the backend runs the compiler's names rules (name, display, tag, prefix,
 // against the maps folder's maps) before it writes anything, and its refusal names the field and says what to change
 // ("display "Brawl Grove v1": 14 characters, 1 to 13: shorten it by 1"); the dialog stays open. Another refusal
@@ -2556,7 +2676,8 @@ $('formNew').addEventListener('submit', e => {
   createNew();
 });
 async function createNew() {
-  const own = $('dlgNew').dataset.own === '1' && S.doc && S.delivered;
+  const own = $('dlgNew').dataset.own === '1' && S.doc && S.delivered, done = newDone, opening = S.opening;
+  let left = S.doc ? snapshot() : ''; // its changes were asked about before the dialog
   const f = new FormData($('formNew'));
   const [source, template] = own ? ['maps', S.pkg] : String($('newTemplate').value).split(/:(.*)/s);
   const q = { template, source, name: f.get('name'), display: f.get('display'), tag: f.get('tag'), prefix: f.get('prefix'), keepAdded: !!own };
@@ -2568,22 +2689,27 @@ async function createNew() {
     log('new: ' + res.error, 'err');
     return;
   }
+  await KEPT.fresh(res.pkg);
   $('dlgNew').close('ok');
   log(`made ${res.pkg} from ${q.template}`, 'ok');
   if (own) {
     const copy = await api('GET', '/api/map/' + res.pkg);
-    const doc = JSON.parse(snapshot());
-    try {
-      const names = JSON.parse(copy.text);
+    let names, base = copy.sha256;
+    try { names = JSON.parse(copy.text); } catch (e) { log('the copy: ' + e.message, 'err'); done(false); return; }
+    do { // again with what was changed while the save waited
+      if (S.opening !== opening) { await loadState(); done(false); return; } // another map was opened meanwhile
+      left = snapshot();
+      const doc = JSON.parse(left);
       for (const k of ['name', 'display', 'tag', 'prefix']) if (k in names) doc[k] = names[k];
-    } catch (e) { log('the copy: ' + e.message, 'err'); return; }
-    const sv = await api('POST', `/api/save/${res.pkg}?base=${copy.sha256}`, JSON.stringify(doc));
-    if (!sv.ok) { log('saving the copy: ' + sv.error, 'err'); return; }
+      const sv = await api('POST', `/api/save/${res.pkg}?base=${base}`, JSON.stringify(doc));
+      if (!sv.ok) { log('saving the copy: ' + sv.error, 'err'); showMessages(); done(false); return; }
+      base = sv.sha256;
+    } while (snapshot() !== left);
     log(`saved your edits into ${res.pkg}`, 'ok');
-    S.doc = null; // nothing unsaved is lost: openMap asks no question
   }
   await loadState();
-  await openMap(res.pkg);
+  await openMap(res.pkg, left);
+  done(S.pkg === res.pkg);
 }
 
 // ---- keys and buttons -------------------------------------------------------------------------------------
@@ -2608,7 +2734,8 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'Enter') drawFinish();
   else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (ED.view === '2d') fit(); else if (viewFocused()) ED.act('view.frameSel'); }
 });
-window.addEventListener('beforeunload', e => { if (S.doc && updateDirty()) { e.preventDefault(); e.returnValue = ''; } });
+$('testState').addEventListener('click', e => { if (S.testError) { e.stopPropagation(); showMessages(); } }); // else the status bar's own click
+window.addEventListener('focus', () => { if (S.config) lookAgain(); });
 $('btnUndo').onclick = undo;
 $('btnRedo').onclick = redo;
 $('btnSave').onclick = () => save();
@@ -3084,7 +3211,9 @@ window.addEventListener('DOMContentLoaded', async function start() {
   renderTabs();
   setTool('select');
   await loadState();
+  WIN.shown();
   const q = new URLSearchParams(location.search);
+  if (!q.get('selftest')) setInterval(lookAgain, 3000);
   const want = q.get('open') || (q.get('selftest') ? 'CM_Ring' : '');
   if (want) await openMap(want);
   if (want && q.get('view') !== '3d' && q.get('at')) { // the 2-D view: &at=x,y centres it, &ppm= pixels a metre

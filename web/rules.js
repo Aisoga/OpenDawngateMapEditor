@@ -694,7 +694,11 @@ const RU = (() => {
   function tryIt(opts) {
     opts = opts || {};
     if (!S.doc) { log('Try it: open a map first', 'err'); return false; }
-    if (opts.ask !== false && !confirm('Try a kill race of 3 on this map: the first team to 3 kills wins. Undo takes it back. Then Test starts the game on it (Test plays the saved map: it asks to save).')) return false;
+    if (opts.ask !== false) {
+      WIN.ask({ title: 'Try a kill race?', text: ['The map gets the rule that the first team to 3 kills wins. Undo takes it back.', 'Then the game starts on it, and you are asked to save first.'],
+        buttons: [{ v: '', t: 'Cancel' }, { v: 'yes', t: 'Try it', primary: true }] }).then(yes => { if (yes) tryIt(Object.assign({}, opts, { ask: false })); });
+      return false;
+    }
     R.from = '';
     edit(d => setRule(d, 'victory', null, { kills: 3 }));
     if ($('dlgHelp') && $('dlgHelp').open) $('dlgHelp').close();

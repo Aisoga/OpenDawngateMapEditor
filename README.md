@@ -1,9 +1,13 @@
-# Dawngate Map Editor
+# Map Editor for OpenDawngate
 
-Make your own maps for [Dawngate Restoration](https://github.com/Aisoga/OpenDawngateServer), the server that makes
-the 2014 MOBA Dawngate playable again. The editor runs in your web browser; `Start-Client.exe` of the release serves
-it on your own PC. You draw the map from above, see it in 3-D, and press *Test Map* to play it in the game against bots,
-without a server of your own.
+> **Version 0.4.0, described here, can't be downloaded yet.** It needs the OpenDawngateServer release after v1.3 and
+> comes out together with it. Until then use
+> [version 0.3.0](https://github.com/Aisoga/OpenDawngateMapEditor/releases/tag/v0.3.0), which works with v1.3 and is
+> installed as [its own instructions](https://github.com/Aisoga/OpenDawngateMapEditor/tree/v0.3.0#readme) say.
+
+Make your own maps for [OpenDawngateServer](https://github.com/Aisoga/OpenDawngateServer), the server that makes the
+2014 MOBA Dawngate playable again. You draw the map from above, see it in 3-D, and press *Test Map* to play it in the
+game against bots, without a server of your own. It is a window that the launcher opens.
 
 A map is a **map package**: a folder with a `map.json` (the map as text) and, if you paint the ground with your own
 pictures, a `ground` folder of PNGs. A package holds nothing of the game: every player's game builds the map's files
@@ -12,28 +16,30 @@ applies.
 
 ## What you need
 
-- The Dawngate Restoration release, installed and started once: unpack it, start `Start-Client.exe` and let it make
-  your copy of the game (its *Installing* guide). Log in once on **This PC** to be sure the game runs.
-- A current web browser: Edge, Chrome or Firefox. The 3-D view needs WebGL, which every current browser has.
-- The editor's zip, `Dawngate-Map-Editor-<version>.zip`, from this project's *Releases* page.
+- An [OpenDawngateServer release](https://github.com/Aisoga/OpenDawngateServer/releases) **newer than v1.3**, with the
+  game installed. v1.3 and older don't know this version of the editor. If you haven't played on **This PC** yet, do
+  that once first: then you know that the game runs.
+- The editor's zip, `OpenDawngateMapEditor-<version>.zip`, from this project's *Releases* page.
 
 ## Installing
 
-1. Close the game and `Start-Client.exe` if they run.
-2. Unpack the editor's zip **into the release folder**, the folder with `Start-Client.exe`. It adds two things:
-   - `editor\`: the editor's page, its templates and this guide;
-   - `Map Editor.cmd`: the shortcut that starts it.
-3. To update the editor later, unpack the new zip the same way and let it replace the old files. Your maps aren't in
-   `editor\`, so they stay.
+1. Unpack the zip **into the folder with `Start-Client.exe`**: open the zip and drag its folder `map-editor` there.
+   (Windows' *Extract All…* suggests a new folder named after the zip; remove that last part of the path.)
+2. Start `Start-Client.exe`. Under your servers, on the left, the launcher now shows **Map editor**. If the launcher
+   was open already, the entry comes by itself after some seconds. Click it.
 
-## Starting
+There is no program in the zip: the launcher opens the editor.
 
-Double-click **`Map Editor.cmd`**. A console window opens and says `Map editor: http://127.0.0.1:17890/`, and your
-browser opens the editor. If the browser doesn't open, type that address into it. The editor is reachable from your
-own PC only.
+**Updating:** close the editor, delete the folder `map-editor`, and unpack the new zip in its place. Your maps are in
+`maps`, so they stay.
 
-**Closing the console window quits the editor** (and the game, if a *Test* runs). Closing the browser tab doesn't:
-open the address again to come back.
+**Updating from an older version** (0.3.0 and before came as the folder `editor` and `Map Editor.cmd`): delete the old
+folder `editor` and `Map Editor.cmd`, then unpack the new zip. Your maps are in `maps` and stay.
+
+**Removing it:** delete the folder `map-editor`. The entry goes, your maps stay.
+
+**Closing** the editor asks when something isn't saved. If the launcher itself ends while the editor is open, the
+unsaved changes are kept, and the editor offers them when you open that map the next time.
 
 ## Your first map
 
@@ -297,7 +303,8 @@ drawn where its mask is.
 - **Your own pictures:** *Add a PNG...* in the texture picker (at most 4096 pixels a side). Saving copies them into
   the package's `ground` folder; they travel with your map.
 - **Painting in another program:** Advanced > Export Ground Pictures writes the ground's tiles as PNGs; paint them in
-  any program and bring them back with Advanced > Import Ground Pictures. They become the ground's picture, under
+  any program and bring them back with Advanced > Import Ground Pictures. **Show the folder** opens the folder they
+  are in. They become the ground's picture, under
   every layer. Tools > Paint into the Picture paints a picture instead of strokes.
 - After each change the ground is baked again (a few seconds) and shown under the 2-D view (View > Ground Texture)
   and in 3-D. Map > Ground Bake and Cliff sets the bake's size and the cliffs' material.
@@ -413,21 +420,22 @@ in the status bar. Shift snaps to whole metres while you draw or drag (Tools > S
 
 ## Test: play your map
 
-Press **Test Map** (`Ctrl+F9`, also in the File menu). The editor checks the saved map (it offers to save first), closes
-the game if it runs, builds the map into your game and starts it with **This PC** selected and your map set. View >
-Messages shows each step, and the status bar the current one:
+Press **Test Map** (`Ctrl+F9`, also in the File menu). It plays the map as it is saved: with unsaved changes it asks,
+and **Save and test** goes on. The editor checks the map, builds it into your game and starts the game on **This PC**
+with your map; the status bar at the bottom shows each step. The first test takes longer, because it also sets up the
+server's copy of the game.
 
-1. Log in with any name (This PC checks no password). The login starts the server on your PC with your map; the
-   first time it also sets up the match host, which takes about half a minute.
-2. PLAY, then PRACTICE, then PRACTICE DAWNGATE: the practice match plays your map, five against five with bots.
+You are logged in. Choose PLAY, then PRACTICE, then PRACTICE DAWNGATE: the practice match plays your map, five against
+five with bots.
 
-While the game runs, the button says **Test Again**: it closes the game and starts it again with the saved version
-(the game loads its maps only when it starts). File > **Stop the Test** (or *Stop* on the toolbar) closes the game. A
-map that fails the check doesn't start: Messages shows its first error, and Map > Check lists them all. Another map in the `maps` folder that can't be built is
-left out of the game (Messages says why); only the map you test must build.
+While the game runs, the button says **Test Again**: it closes the game and starts it anew on the saved version (the
+game loads its maps only when it starts). **Stop** beside it (also File > Stop the Test) closes the game. When a test
+fails, the Messages window opens and says why, and the text stays there until the next test. A map that fails the check
+doesn't start: Map > Check lists everything that is wrong. Another map in the `maps` folder that can't be built is left
+out of the game; only the map you test must build.
 
-*Test* doesn't run while `Start-Server.exe` runs in the same folder (it is This PC then), and the editor doesn't start
-while it does. Stop it, or name your map in its `Start-Server.ini` (`map = CM_<name>`) and play there.
+When *Test Map* is grey, the reason is on the button: hold the mouse over it. Usually the game or a server is running
+already.
 
 ## Sharing a map
 
@@ -443,26 +451,19 @@ next login there. File > *Save as My Own Copy* makes a package of your own from 
 | Folder (in the release folder) | What |
 |---|---|
 | `maps\<name>\` | your map packages: `map.json` and `ground\*.png`. Back these up. |
-| `editor\` | the editor itself (this zip's files); replaced when you update it |
+| `map-editor\` | the editor itself (this zip's files); you replace it when you update |
 | `Dawngate-Data\editor\` | the editor's working files: the 3-D view's models and pictures, the bakes, the exported ground tiles. They are made from your copy of the game, so they stay on your PC; never share them. Deleting the folder is safe: the editor makes them again. |
 
 ## When something goes wrong
 
-- **The console says the port is taken:** another program (or another editor) uses port 17890. Close it, or start
-  `Start-Client.exe --editor --editor-addr 127.0.0.1:<another port>` from a console in the release folder.
-- **The page says its version doesn't match:** the editor's zip and the release don't fit. Update both from their
-  *Releases* pages.
-- **The console says to unpack the editor:** the `editor` folder is missing or in the wrong place. Unpack the zip
-  into the folder with `Start-Client.exe`.
-- **The console says the editor needs the server picker:** your `Start-Client.ini` sets a server, `picker = off` or
-  `tunnel = off`. The editor plays on This PC, which only the server list has: empty `server =` and set
-  `picker = auto` and `tunnel = auto`.
-- **The console says a Dawngate client is already running:** close the game (or the other `Start-Client.exe`), then
-  start the editor again.
-- **Test refuses to start:** read the line in View > Messages. A map that fails the check, `Start-Server.exe`
-  running in the same folder, another game running, or a *Test* that is still starting are the usual reasons.
+The [troubleshooting page](https://github.com/Aisoga/OpenDawngateServer/blob/main/docs/troubleshooting.md#making-maps)
+has what the launcher and the editor can say, and what to do.
+
+## Working on the editor
+
+`DEVELOPING.md` in this project's repository says how the page is built and how to run it from a checkout.
 
 ## Licence
 
-The editor is free software under the GNU Affero General Public License, version 3 ([LICENSE](LICENSE)), like
-Dawngate Restoration. Working on the editor: [DEVELOPING.md](DEVELOPING.md).
+The GNU Affero General Public License, version 3 ([LICENSE](LICENSE)), like OpenDawngateServer. The fonts Cinzel and
+Alegreya Sans are under the SIL Open Font License; their licences are beside them in `web/fonts`.

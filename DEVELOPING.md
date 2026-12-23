@@ -1,34 +1,46 @@
 # Working on the editor
 
 This repository holds the editor's **page**: plain HTML, CSS and JavaScript in `web/`, with no libraries, no build
-step and no third-party code (the 3-D view is plain WebGL 1). The **backend** that serves it, the HTTP API below, is
-part of Dawngate Restoration's `Start-Client.exe` (its Go code is `server/internal/mapedit` in that project), and it
-runs the map compiler `mapc` (built into the same program: `Start-Client.exe --mapc ...`) for every check, preview,
-bake and export. So the page works only against a release's `Start-Client.exe`, and needs that release's game copy.
+step and no third-party code (the 3-D view is plain WebGL 1; the two fonts are under the SIL Open Font License). The
+**backend** that serves it, the HTTP API below, is part of
+[OpenDawngateServer](https://github.com/Aisoga/OpenDawngateServer)'s `Start-Client.exe` (its Go code is
+`server/internal/mapedit` there), and it runs the map compiler `mapc` (built into the same program:
+`Start-Client.exe --mapc ...`) for every check, preview, bake and export. So the page works only against that backend,
+and needs a game copy.
 
 ## Running the page from your checkout
 
-1. Install the release and start `Start-Client.exe` once (it makes the game copy).
-2. Point its editor at your checkout instead of the unpacked `editor\` folder:
+**In the launcher's window**, with an installed release that was started once:
 
-   ```
-   Start-Client.exe --editor --editor-pages <your checkout>\web
-   ```
+```
+Start-Client.exe --editor --editor-pages <your checkout>\web
+```
 
-   The backend serves the page's files from that folder. It reads the templates from the folder's own `templates`
-   (the zip's layout: `editor\templates`) or, when it has none, from the `templates` folder beside it (this
-   repository's layout), and `editor.json` the same way. `--editor-addr 127.0.0.1:<port>` serves on another port.
-3. Reload the browser after an edit: the files are read from disk on every request, nothing is embedded.
+`editor.json` and `templates` are read from the folder above `web`. A release's own `map-editor` folder isn't needed.
+`--editor-addr 127.0.0.1:<port>` serves on another port.
 
-`editor.json` (`{"version": "<semver>", "api": <n>}`) is read at the start: for a page whose `api` the backend
-doesn't speak it prints a console line and serves an error page instead of the page; both name the two versions. Raise `api` only together with a backend
-that speaks it; raise `version` for every release of the zip.
+**Without the launcher**, from a checkout of OpenDawngateServer (Go is needed), in its `server` folder:
+
+```
+go run ./tools/mapedit -pages <your checkout> -maps <a folder of its own> -copy <a game copy>
+```
+
+It prints the page's address with this run's token; open that in a browser. This way there is no window and no *Test*.
+`-copy` is only read; `-maps` is written, so it should not be the folder you play with.
+
+Both read the page's files at each request, so a reload shows your change.
+
+`editor.json` is `{"version": "<semver>", "api": <n>}`. The launcher opens a page only when `api` is its own number.
+Raise `api` only together with a backend that speaks it, and `version` with every release of the zip.
 
 ## The files
 
 | File | What |
 |---|---|
 | `web/index.html`, `web/style.css` | the page's frame: the menu bar, the toolbar, the left column (minimap, the selection's preview and info), the main view, the dock with the palette tabs, the status bar, the Messages window |
+| `web/window.js` | the window (`WIN`): the strip's buttons and dragging, its close, the calls with this run's token, the dialogs (`ask`, `modal`). Loaded first |
+| `web/strip.css`, `web/fonts/` | the strip, the edges that size the window, the dialogs; the two fonts with their licences |
+| `web/kept.js` | unsaved work kept in the browser's storage when the window closes for good, and its offer when the map opens again (`KEPT`) |
 | `web/app.js` | the core: the state, the 2-D view, the tools, the selection's info (the inspector), the check, undo, save, *Test*; the hub `ED` the other parts plug into |
 | `web/frame.js` | the frame's behaviour: the menus (every item and its key), the toolbar, the palette tabs (T, D, U, L), the Terrain tab's Draw with, the Texture | Cliff switch (Apply) and Apply Cliff, the Units and Lanes tabs, the minimap, the selection's preview, the status bar, the frame's keys (Tab, Space, G, P, `F1`, Ctrl+N, Ctrl+O, `Ctrl+F9`, the arrows), Help |
 | `web/props.js` | the props: the Doodads tab (the Brush: Place, Scatter or Paste group and that mode's settings; the palette with its picks), the props layer in 2-D and 3-D, the tools *Prop*, *Paste* and *Scatter*, the paste dialog |
@@ -44,13 +56,13 @@ that speaks it; raise `version` for every release of the zip.
 | `web/relief.js` | the live ground preview: the compiler's raster, field and relief rule in JavaScript, the 3-D ground mesh and 2-D cells patched while a terrain edit is under way, texture strokes and stamps painted onto the ground before the bake; the self-tests `live3d` and `draw3d` |
 | `templates/<name>/` | the templates *New from template* offers: map packages (`map.json`, `ground/*.png`) |
 | `editor.json` | the page's version and the API it speaks |
-| `Map Editor.cmd` | the players' shortcut (CRLF line ends: `.gitattributes`) |
+| `test/` | the self-tests' runner, with the tests of the window, the dialogs, the close and *Test* (not in the zip) |
 | `docs/making-maps.md` | the map makers' guide: what a map needs, `map.json`, the rules |
 
 ## The hub `ED` (app.js)
 
-A part of the page plugs in through `ED`; `props.js` is the example to copy. The scripts load in the order app.js,
-frame.js, view3d.js, props.js, propsel.js, ground.js, void.js, overlays.js, relief.js, heights.js, feedback.js, camps.js, rules.js; app.js starts (loads the state, opens a map, runs a
+A part of the page plugs in through `ED`; `props.js` is the example to copy. The scripts load in the order window.js, app.js,
+kept.js, frame.js, view3d.js, props.js, propsel.js, ground.js, void.js, overlays.js, relief.js, heights.js, feedback.js, camps.js, rules.js; app.js starts (loads the state, opens a map, runs a
 self-test) once all of them have loaded.
 
 - **Events:** `ED.on('open' | 'doc' | 'preview' | 'checked' | 'select' | 'saved' | 'view' | 'tool' | 'tab' |
@@ -190,6 +202,23 @@ self-test) once all of them have loaded.
 `?open=<map>` (`history.replaceState`), so a parameter read later is gone (`view3d.js`'s `URLQ` and `props.js`'s
 `pasteQ` do it right).
 
+## The window, its close and the dialogs (window.js, kept.js)
+
+- **In the launcher's window** (`window.chrome.webview`) the strip shows its buttons. The page posts `drag`, `min`,
+  `max`, `close`, `size-top`, `size-topleft`, `size-topright`, `close-yes`, `close-no` and `shown`; the window calls
+  `appWindowEvent({event: "max", on})` and `appWindowEvent({event: "close", final})`. In a browser the buttons are
+  hidden and the rest works the same.
+- **A question** is `await WIN.ask({title, text, buttons: [{v, t, primary}]})`; it gives the button's `v`, or `null`
+  for Escape. A dialog with more in it is a `<dialog>` opened with `WIN.modal(dlg)`. Never use the browser's own
+  `alert`, `confirm` or `prompt`, or a link that opens a window: the launcher's window has none of them.
+- **Leaving a map** goes through `leaveMap()` (app.js), which asks *Save*, *Don't save* or *Cancel*.
+- **A close that can't wait** (`final`: the launcher ends; in a browser every `pagehide`) keeps the unsaved document in
+  `localStorage`. Its pictures that the map's folder may not have are in IndexedDB from the moment they are added. Both
+  belong to the page's address, so another port doesn't see them. A picture goes to the backend through `KEPT.upload`.
+- **After an `await`** the document can have changed and another map can be open: keep what was sent, and compare
+  `S.opening` before the answer is applied (`saveNow` in app.js is the example).
+- **Every call** goes through `WIN.call(path, options)` (`api()` in app.js uses it), which adds the token.
+
 ## URL parameters
 
 - `?open=<map>` opens a map; `&view=3d` straight into the 3-D view; `&at=x,y&ppm=<pixels a metre>` centres and
@@ -209,7 +238,13 @@ self-test) once all of them have loaded.
 
 ## Self-tests
 
-The page tests itself against a running backend: open `/?selftest=<name>`; the result is in the page's corner and its
+`node test/run.mjs` runs all of them in headless Edge against a backend of its own, on scratch copies of the maps (its
+head has the options: `SERVER` is a checkout's `server` folder of OpenDawngateServer, `COPY` a game copy, only read).
+`node test/run.mjs close leave rules` runs those three. Beside the page's own tests below it has `strip`, `dialogs`,
+`close`, `waits`, `pictures`, `names`, `browser`, `leave`, `testmap` and `folders` (test/window.mjs), which need a
+window, or a backend that is slow or goes away.
+
+A single one by hand: open `/?selftest=<name>` with the page's address (`#t=<token>` at its end); the result is in the page's corner and its
 title (`selftest passed`). They drive the same functions the mouse and keys use. A name ending in `-save` saves the
 map too, so run those on a scratch maps folder. Every mode also fails on a stray text: under `?selftest` the DOM's
 `append`, `prepend`, `replaceChildren`, `before`, `after` and `replaceWith` record a `null`, `undefined` or boolean they
@@ -245,22 +280,11 @@ sites. A list with optional members goes through `h` or `appendAll(el, ...)` (ap
 | `bindings` | CM_Ring | the Bindings a lane (EDBIND): Lanes > Bindings *Two a lane* from "auto" (the middle one goes, the others keep their places, one undo step), the tiers' names and letters against the compiler's preview (Middle, Inner), a Delete refused at two, *Three a lane* (a Middle one halfway between them, 7.1 m beside the lane's line), a selected one's *Delete (every lane)*, Del on an "auto" one, the check passing after each, all undone |
 | `newname`, `newname-save` | CM_Ring | New's refusals (EDNEWNAME): the display field takes 13; a display of 14 set by script refused at its field with the rule's words, its length and what to change (the field outlined and focused), nothing written; typing clears it; a built-in tag, the template's tag kept, a long prefix, a shipped level's name and the open map's own name each refused at its field; the maps folder unchanged; Cancel. `newname-save` then makes CM_SelfNew with 13 characters: the dialog closes, the map opens, its check has no `names.*` finding |
 
-**Headless:** Edge or Chrome runs them without a window:
+**When you write one:**
 
-```
-msedge --headless=new --user-data-dir=<scratch> --virtual-time-budget=20000 --dump-dom "http://127.0.0.1:17890/?selftest=1"
-```
-
-- The 3-D tests need WebGL in software: add `--enable-unsafe-swiftshader --use-angle=swiftshader` and a budget of
-  120000. The bake tests wait for several bakes: `ground` 240000, `void` 300000, `groundio` 900000.
-- From PowerShell, start it with `Start-Process -PassThru -RedirectStandardOutput <file> -WindowStyle Hidden` and
-  wait for it: called with `&` it returns at once and prints nothing while the page goes on running.
-- The default headless window leaves the canvas about 190 px wide: a test's drag must move more than the 3-px drag
-  threshold, and a click by coordinates zooms in first (the objects' 9-px hit circles overlap at the fit zoom).
-- Under `--virtual-time-budget` the page's clock stands still while its code runs, and the browser draws no frame
-  while the timers run: no animation frame comes, so no `ResizeObserver` callback either. `edit6` (the fit following
-  the canvas's size) and anything that times a drag need real time: start Edge with `--remote-debugging-port=0` and
-  no budget, and read `body[data-selftest]` over the DevTools protocol until it says `passed` or `failed`.
+- The 3-D tests draw without a graphics card, so they are slow. `live3d` times its steps and runs alone.
+- A test's drag must move more than the 3-px drag threshold, and a click by coordinates zooms in first (the objects'
+  9-px hit circles overlap at the fit zoom).
 - `--screenshot=<png> --window-size=1280,720` with `?open=<map>&view=3d&full=1` takes a picture; with the frame's
   parameters above (`&tab=`, `&menu=`) a picture of the whole page. `&pose=ghost|mirror|selected|binding|marker`
   (with `&view=3d`) leaves the 3-D view in an editing state for the picture: the next doodad's ghost, the ghost and its
@@ -276,7 +300,9 @@ msedge --headless=new --user-data-dir=<scratch> --virtual-time-budget=20000 --du
 ## The HTTP API (loopback only)
 
 Every request must name a loopback host (no DNS rebinding), and a request other than GET that carries an `Origin`
-must come from the page itself.
+must come from the page itself. The page's address ends with `#t=<token>`, made anew at each start. Every POST and
+every GET under `/api/` but `GET /api/asset/...` needs it in the header `X-OpenDawngate-Map-Editor`; the page's files
+and the pictures and models outside `/api/` don't.
 
 | Request | Body | Reply |
 |---|---|---|
@@ -286,8 +312,9 @@ must come from the page itself.
 | `POST /api/save/{pkg}?base=<sha256>[&force=1]` | the document | `{ok, written, sha256, text, pictures, removed}`; 409 when the file changed on disk since it was opened, 403 for a delivered package |
 | `POST /api/new` | `{template, source, name, display, tag, prefix, keepAdded}` | `{ok, pkg}`; 409 when it exists. `source`: `maps` (default) or `templates`; `keepAdded` (*Save as my own copy*) also takes the pictures added to the template and not saved yet. Before it writes anything the names (those given over the template's) go through `mapc check --names` against the maps folder; a refusal is 400 `{ok: false, error, field, rule, findings}` (`field`: `name`, `display`, `tag` or `prefix`; the 409 and a bad name carry `field: "name"` too) and writes nothing |
 | `POST /api/build/{pkg}` | | `{exit, result}` (`mapc build`'s JSON, into the editor's output folder) |
+| `POST /api/show/{pkg}` | `{what: "ground"\|"build"}` | Explorer opened on the folder the ground's export or Build wrote for this map; 404 with `error` when it isn't there |
 | `POST /api/test/{pkg}` | options (a JSON object, optional; none are read today) | `{ok, test}`: *Test* of the saved package started (while its game runs, the game is closed and started again); 409 with `error` when it can't start: Test off (`/api/state`'s `test.reason`), a map without a name, a *Test* still starting, `Start-Server.exe` running in the folder, another game running |
-| `GET /api/test` | | `{test, tail}`: the last *Test* (`null` before the first): `name`, `pkg`, `map`, `phase` (`check`, `closing`, `server`, `setup`, `starting`, `playing`, then `done`), `running`, `started`, `stopped`, `error`; `tail` its last lines (the check, the setup's steps, the game's pid and exit) |
+| `GET /api/test` | | `{test, tail}`: the last *Test* (`null` before the first): `name`, `pkg`, `map`, `phase` (`building`, `preparing`, `starting`, `running`, `ending`, `done`), `text` (the step in plain words, shown as it is), `note` (a second, quieter line), `pct` (0-100, -1 unknown), `running`, `started`, `stopped`, `error` (a sentence for the player); `tail` its last lines, for Messages |
 | `POST /api/test-stop[?force=1]` | | `{ok}`: the game closed (`force`: at once), or a *Test* still starting starts none; 409 when none runs |
 | `GET /preview/{pkg}/{rev}/{file}.png` | | a layer picture of a check |
 | `GET /api/scene/{pkg}` | | `mapc scene` of the latest draft into the cache: `{ok, base, scene, result}` |
@@ -317,16 +344,16 @@ member it doesn't know shows as `format.json` in the check until `mapc` knows it
 
 ## Continuous integration and releases
 
-`.github/workflows/ci.yml` checks every push: `node --check` on every `web/*.js`, and that `editor.json` and every
-template's `map.json` are valid JSON (`editor.json` with a semver `version` and an integer `api`). A pushed tag
-`v<version>` (equal to `editor.json`'s version) builds `Dawngate-Map-Editor-<version>.zip` and attaches it to the
-tag's GitHub release. The zip's layout:
+`.github/workflows/ci.yml` checks every push: `node --check` on every script of `web/` and `test/`, and that
+`editor.json` and every template's `map.json` are valid JSON (`editor.json` with a semver `version` and an integer
+`api`). The self-tests need the backend and a game copy, so they run on your PC only. A pushed tag `v<version>` (equal
+to `editor.json`'s version) builds `OpenDawngateMapEditor-<version>.zip` and attaches it to the tag's GitHub release.
+The zip's layout:
 
 ```
-Map Editor.cmd
-editor/
+map-editor/
   editor.json
-  index.html, app.js, ... (every file of web/)
+  web/index.html, web/app.js, ... (every file of web/)
   templates/<name>/map.json, templates/<name>/ground/*.png
-  README.md, DEVELOPING.md, LICENSE, docs/making-maps.md
+  README.md, LICENSE, docs/making-maps.md
 ```

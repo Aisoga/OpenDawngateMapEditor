@@ -1440,7 +1440,7 @@ const PR = (() => {
     if (!P.dlg) buildPaste();
     P.dlg.d.querySelector('.lvl').textContent = P.levelName;
     P.pick = P.pick || { at: null, r: 12, sets: [] };
-    P.dlg.d.showModal();
+    WIN.modal(P.dlg.d);
     P.dlg.draw();
     if (!P.level) { await loadLevel(); P.dlg.fit(); }
     P.dlg.draw();

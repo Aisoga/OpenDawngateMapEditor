@@ -151,9 +151,10 @@
   }
   async function loadAssets() {
     if (!S.pkg) return [];
-    const res = await api('GET', '/api/assets/' + S.pkg);
-    G.assets = res.assets || [];
-    return G.assets;
+    const pkg = S.pkg, res = await api('GET', '/api/assets/' + pkg), list = res.assets || [];
+    KEPT.listed(pkg, list);
+    if (S.pkg === pkg) G.assets = list;
+    return list;
   }
   // picture returns a loaded Image for a URL (render runs again when it arrives).
   function picture(url) {
@@ -169,11 +170,10 @@
   // addPicture stores a PNG in the package's scratch store; Save copies it into the package when map.json names it.
   async function addPicture(blob, name) {
     const base = (name || 'picture').replace(/\.png$/i, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) || 'picture';
-    const res = await fetch(`/api/asset/${S.pkg}?name=ground/${base}.png`, { method: 'POST', body: blob });
-    const j = await res.json().catch(() => ({ error: res.statusText }));
+    const opening = S.opening, j = await KEPT.upload(S.pkg, `/api/asset/${S.pkg}?name=ground/${base}.png`, blob);
     if (!j.ok) { log('picture: ' + j.error, 'err'); return null; }
     await loadAssets();
-    return j.file;
+    return S.opening === opening ? j.file : null; // another map was opened meanwhile
   }
 
   // ---- the texture picker --------------------------------------------------------------------------------
@@ -205,7 +205,7 @@
     for (const k of kinds) tabs.append(h('button', { 'data-k': k, onclick: () => show(k) }, { game: 'Game textures', package: 'Package PNGs', colour: 'Colour', dirt: 'Dirt' }[k]));
     dlg.append(h('h2', {}, title), tabs, body, h('menu', {}, h('button', { onclick: close }, 'Cancel')));
     show(kinds[0]);
-    dlg.showModal();
+    WIN.modal(dlg);
   }
   function gameTab(body, pick) {
     const filter = h('input', { type: 'search', placeholder: 'filter (path words)', value: 'environments/' });
@@ -304,7 +304,7 @@
       h('button', { onclick: () => dlg.close() }, 'Cancel'),
       h('button', { onclick: () => { dlg.close(); done(rect); } }, 'Use the rectangle')));
     draw();
-    dlg.showModal();
+    WIN.modal(dlg);
   }
 
   // ---- strokes -----------------------------------------------------------------------------------------
@@ -760,7 +760,7 @@
     G.bakeBusy = false;
     if (pkg === S.pkg && res.ok) {
       const img = new Image(), masks = {};
-      img.onload = () => { G.bake = { img, half: res.half_m, masks, n: res.n, from }; G.bakeN = res.n; render(); status(); };
+      img.onload = () => { G.bake = { img, half: res.half_m, masks, n: res.n, from, key }; G.bakeN = res.n; render(); status(); };
       img.src = res.url + 'ground.png';
       for (let k = firstMasked(); k < layers().length; k++) { const m = new Image(); m.src = res.url + 'mask_' + k + '.png'; masks[k] = m; }
       G.bakeKey = key;
@@ -980,8 +980,8 @@
       h('button', { title: "Use painted tiles (tile_<i>_<j>.png, each exactly a tile's size) as the ground under the layers", disabled: !!G.ioBusy, onclick: () => fileIn.click() }, 'Import ground...')),
       h('p', { class: 'hint' }, G.ioBusy || (P ? `${P.length} painted tiles lie under the layers (no mirror: team 2's half as painted).` : 'none: the first layer is the ground.'),
         P ? h('button', { onclick: removePicture }, 'Remove the picture') : null),
-      G.exported && G.exported.pkg === S.pkg ? h('p', { class: 'hint gexport' }, 'Exported to ', h('code', {}, G.exported.dir), ': ',
-        ...G.exported.tiles_png.map(f => h('a', { href: G.exported.url + f, target: '_blank', download: f }, f + ' '))) : null);
+      G.exported && G.exported.pkg === S.pkg ? h('p', { class: 'hint gexport' }, `Exported ${G.exported.tiles_png.length} tiles to `, h('code', {}, G.exported.dir), ' ',
+        h('button', { title: G.exported.tiles_png.join(' '), onclick: () => showFolder(G.exported.pkg, 'ground') }, 'Show the folder')) : null);
     pane.append(h('div', { class: 'row' }, h('b', {}, 'Layers'), h('span', { class: 'grow' }),
       h('button', { title: 'A new layer above the selected one', disabled: ls.length >= 12, onclick: () => picker('The new layer\'s texture', ['game', 'package', 'colour', 'dirt'], ref => addLayer(ref)) }, '+ Layer')), list);
 
@@ -1154,7 +1154,7 @@
   // ---- the ground's picture out and in -------------------------------------------------------------------
 
   // exportGround writes the draft's bake with every tile at its own size (`mapc bake --full`) into the editor's
-  // export folder (<out>\ground\<map>\tile_<i>_<j>.png) and lists the tiles as links.
+  // export folder (<out>\ground\<map>\tile_<i>_<j>.png); Show the folder opens it.
   async function exportGround() {
     if (!S.pkg || !baked()) return null;
     const pkg = S.pkg;
@@ -1189,17 +1189,19 @@
     }
     G.ioBusy = 'importing the tiles...';
     renderPane();
-    const list = [];
+    const list = [], pkg = S.pkg, opening = S.opening; // another map opened meanwhile takes nothing of this
     for (let k = 0; k < want; k++) {
-      const res = await fetch(`/api/ground-tile/${S.pkg}?i=${k % n}&j=${Math.floor(k / n)}`, { method: 'POST', body: byPos[k] });
-      const j = await res.json().catch(() => ({ error: res.statusText }));
+      const j = await KEPT.upload(pkg, `/api/ground-tile/${pkg}?i=${k % n}&j=${Math.floor(k / n)}`, byPos[k]);
       if (!j.ok) { G.ioBusy = ''; log('import: ' + byPos[k].name + ': ' + j.error, 'err'); renderPane(); return null; }
       list.push(j.file);
     }
     G.ioBusy = '';
+    if (S.opening !== opening) { renderPane(); return null; }
     if (drop === undefined) {
-      drop = !(layers().length || stamps().length) || confirm('Remove the layers and stamps? An exported picture already holds them; ' +
-        'kept, they are drawn over it again (each layer then needs a mask).');
+      drop = !(layers().length || stamps().length) || await WIN.ask({ title: 'Remove the layers and stamps?',
+        text: ['An exported picture already holds them.', 'If you keep them, they are drawn over it again, and each layer then needs a mask.'],
+        buttons: [{ v: '', t: 'Keep them' }, { v: 'yes', t: 'Remove them', primary: true }] }) === 'yes';
+      if (S.opening !== opening) return null;
     }
     edit(d => {
       d.ground.picture = list;
@@ -1313,7 +1315,7 @@
     G.brush.raster = true;
     tool.down([-60, -60]); [[-55, -62], [-50, -64], [-45, -66]].forEach(p => tool.move(p)); tool.up();
     ok &= say(await until(() => cur().image && /^ground\/paint_\d+_[0-9a-f]+\.png$/.test(cur().image), 10000), 'a stroke into the picture: ' + cur().image);
-    const got = await fetch('/api/asset/' + S.pkg + '/' + cur().image);
+    const got = await WIN.call('/api/asset/' + S.pkg + '/' + cur().image);
     ok &= say(got.ok, 'the painted picture is served (' + got.status + ')');
     G.brush.raster = false;
     // a package PNG: a texture for the layer, made here
@@ -1375,7 +1377,7 @@
     ok &= say(S.report.ok && await baked2(n), 'bake ' + G.bakeN + ' at 2 x 1024');
     const before = spots.map(pixel);
     const ex = await exportGround();
-    ok &= say(ex && ex.tiles_png.length === 4 && ex.texels === 1024 && document.querySelectorAll('.gexport a').length === 4, 'exported: ' + (ex && ex.tiles_png.join(' ') + ' to ' + ex.dir));
+    ok &= say(ex && ex.tiles_png.length === 4 && ex.texels === 1024 && document.querySelectorAll('.gexport button').length === 1, 'exported: ' + (ex && ex.tiles_png.join(' ') + ' to ' + ex.dir));
     const files = [];
     for (const f of (ex ? ex.tiles_png : [])) {
       const b = await (await fetch(ex.url + f)).blob();
@@ -1428,7 +1430,7 @@
     const until = async (fn, ms) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 50)); } return true; };
     const settle = async () => { clearTimeout(S.checkTimer); await runCheck(); };
     const baked2 = async n => until(() => !G.bakeBusy && G.bakeN > n && G.bake && G.bake.img.complete, 180000);
-    const bakedNow = () => until(() => !G.bakeBusy && G.bakeKey === bakeKey() && G.bake && G.bake.n === G.bakeN && G.bake.img.complete, 180000); // the bake of the document as it is
+    const bakedNow = () => until(() => !G.bakeBusy && G.bakeKey === bakeKey() && G.bake && G.bake.key === bakeKey(), 180000); // the bake of the document as it is
     const grab = () => { // the bake at 256 x 256
       const c = document.createElement('canvas'); c.width = c.height = 256;
       c.getContext('2d').drawImage(G.bake.img, 0, 0, 256, 256);

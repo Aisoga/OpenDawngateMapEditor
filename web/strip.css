@@ -1,0 +1,38 @@
+/* The title strip, in the look of the launcher's windows, and the page's dialogs (window.js). */
+@font-face { font-family: "Cinzel"; src: url("fonts/Cinzel.ttf"); font-weight: 400 900; }
+@font-face { font-family: "Alegreya Sans"; src: url("fonts/AlegreyaSans-Regular.ttf"); font-weight: 400; }
+#estrip { grid-area: strip; display: flex; align-items: stretch; min-width: 0; background: #0e0c11; color: #a79c97;
+  font: 13px/1.35 "Alegreya Sans", "Segoe UI", sans-serif; cursor: default; user-select: none; }
+#estrip > span { align-self: center; white-space: nowrap; }
+#estrip .ename { padding: 0 10px 0 16px; color: #fdb62f; font: 700 12px "Cinzel", "Trajan Pro", Georgia, serif; letter-spacing: .12em; }
+#etitle { overflow: hidden; text-overflow: ellipsis; }
+#emark { align-self: center; margin-left: 8px; width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ffd366; }
+#emark[hidden] { display: none; }
+#estrip .strip-gap { flex: 1; }
+#estrip .wbtn { width: 46px; flex: none; border: 0; border-radius: 0; background: transparent; color: #a79c97; display: grid;
+  place-items: center; padding: 0; outline: none; cursor: default; }
+#estrip .wbtn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+#estrip .wbtn:hover { background: rgba(255,255,255,.10); color: #fff; }
+#estrip .wbtn.wclose:hover { background: #c42b1c; }
+.m-res, .max .m-max { display: none; }
+.max .m-res { display: inline; }
+.browser #estrip .wbtn, .browser .grip, .max .grip { display: none; }
+
+/* the window's top edge: the other edges are Windows' own */
+.grip { position: fixed; top: 0; height: 4px; z-index: 100; }
+#gtop { left: 8px; right: 8px; cursor: ns-resize; }
+#gtl { left: 0; width: 8px; cursor: nwse-resize; }
+#gtr { right: 0; width: 8px; cursor: nesw-resize; }
+
+/* dialogs: the strip stays free above them */
+#eveil { position: fixed; inset: 32px 0 0; background: rgba(0,0,0,.45); }
+#eveil[hidden] { display: none; }
+dialog[open] { position: fixed; inset: 32px 0 0; margin: auto; width: fit-content; height: fit-content; max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 56px); overflow: auto; }
+dialog.ask { width: 460px; padding: 16px 20px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+dialog.ask h2 { margin: 0 0 8px; font-size: 16px; }
+dialog.ask p { margin: 6px 0; line-height: 1.45; overflow-wrap: anywhere; }
+dialog.ask menu { margin: 16px 0 0; gap: 8px; }
+dialog.ask menu .gap { margin-right: auto; }
+button.primary { background: var(--on); border-color: var(--accent); }
+dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

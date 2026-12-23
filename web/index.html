@@ -3,11 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Map editor</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="strip.css">
 <link rel="stylesheet" href="ground.css">
 <link rel="stylesheet" href="rules.css">
 </head>
 <body>
+<!-- The title strip (window.js): the window moves with it; its buttons are the window's -->
+<header id="estrip"><span class="ename">Map editor</span><span id="etitle"></span><i id="emark" title="Not saved yet" hidden></i><span class="strip-gap"></span>
+  <button class="wbtn" id="emin" title="Minimise" aria-label="Minimise" tabindex="-1"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button>
+  <button class="wbtn" id="emax" title="Maximise" aria-label="Maximise" tabindex="-1"><svg viewBox="0 0 12 12"><path class="m-max" d="M2.5 2.5h7v7h-7z"/><path class="m-res" d="M2.5 4.5h5v5h-5zM4.5 4.5v-2h5v5h-2"/></svg></button>
+  <button class="wbtn wclose" id="eclose" title="Close" aria-label="Close" tabindex="-1"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></header>
+
 <!-- The frame (frame.js): the menu bar, the toolbar, the minimap with the selection below it, one main view (2-D or
      3-D), the palettes docked on the right as tabs (Terrain, Doodads, Units, Lanes) and the four-part status bar. -->
 <nav id="menubar" aria-label="Menu bar"></nav>
@@ -55,6 +63,7 @@
   </div>
   <div id="messages" class="hidden">
     <div class="mhead">Messages <button id="btnCloseMessages" title="Close (View > Messages)">&#x2715;</button></div>
+    <div id="testError" class="hidden" role="alert"></div>
     <div id="log"></div>
   </div>
 </main>
@@ -76,11 +85,13 @@
   <span id="st2" title="The tool and its brush"></span>
   <span id="st3" title="The selection; while editing the measurements (type a number and Enter to set one)"></span>
   <span id="stSnap" title="Smart snaps: the mirror line, a lane's edge, a midpoint, the grid (click: on or off; Ctrl while dragging: off for the move)"></span>
-  <span id="st4" title="The map check and Test (click: the Map Check window)"><span id="st4check"></span><span id="testState" class="badge hidden"></span><span id="st4flash"></span></span>
+  <span id="st4" title="The map check and Test (click: the Map Check window)"><span id="st4check"></span><span id="testState" class="badge hidden"></span><span id="testNote" class="hidden"></span><i id="testBar" class="hidden"><i></i></i><span id="st4flash"></span></span>
 </footer>
 
 <div id="windows"></div>
 <div id="menuLayer"></div>
+<div id="eveil" hidden></div>
+<i class="grip" id="gtop" data-size="size-top"></i><i class="grip" id="gtl" data-size="size-topleft"></i><i class="grip" id="gtr" data-size="size-topright"></i>
 
 <dialog id="dlgNew">
   <form method="dialog" id="formNew">
@@ -101,7 +112,9 @@
 <dialog id="dlgHelp"><div id="helpBody"></div><menu><button id="btnHelpClose">Close</button></menu></dialog>
 
 <pre id="selftest" class="hidden"></pre>
+<script src="window.js"></script>
 <script src="app.js"></script>
+<script src="kept.js"></script>
 <script src="frame.js"></script>
 <script src="view3d.js"></script>
 <script src="props.js"></script>

@@ -322,7 +322,7 @@ const FR = (() => {
     $('menuLayer').append(box);
     const r = box.getBoundingClientRect(); // keep it on the screen
     if (r.right > innerWidth) box.style.left = Math.max(0, innerWidth - r.width - 2) + 'px';
-    if (r.bottom > innerHeight) box.style.top = Math.max(0, innerHeight - r.height - 2) + 'px';
+    if (r.bottom > innerHeight) box.style.top = Math.max(32, innerHeight - r.height - 2) + 'px'; // not over the strip
     return box;
   }
   function openMenu(id, sub) {
@@ -725,10 +725,10 @@ const FR = (() => {
           ' a kill race of 3 shows the end quickly: it sets the rule (Undo takes it back) and starts Test.'));
     } else {
       const pg = (S.config && S.config.page) || {};
-      b.append(h('h2', {}, 'About the Map Editor'), h('p', {}, 'Dawngate Map Editor ' + (pg.version || '') + (S.config && S.config.release ? ', served by Start-Client ' + S.config.release : '') + '.'),
+      b.append(h('h2', {}, 'About the Map Editor'), h('p', {}, 'Map Editor for OpenDawngate ' + (pg.version || '') + (S.config && S.config.release ? ', with OpenDawngateServer ' + S.config.release : '') + '.'),
         h('p', { class: 'small' }, 'Its layout follows the Warcraft III World Editor\'s: the menu bar, the minimap, the palettes Terrain, Doodads, Units and Lanes.'));
     }
-    $('dlgHelp').showModal();
+    WIN.modal($('dlgHelp'));
   }
   $('btnHelpClose').onclick = () => $('dlgHelp').close();
 
@@ -1123,15 +1123,20 @@ const FR = (() => {
     // Lanes: one lane and back to two, each one undo step, the check passing; Bindings placed by hand go back to auto
     press('l');
     await settle();
-    const doc0 = snapshot(), conf = window.confirm;
+    const doc0 = snapshot();
     let asked = 0;
-    window.confirm = () => { asked++; return true; };
+    const yes = async () => { // the page's question, answered
+      const b = document.querySelector('dialog.ask button.primary');
+      if (b) { asked++; b.click(); await new Promise(r => setTimeout(r, 0)); }
+    };
     const u0 = S.undo.length;
     document.querySelector('#tab_lanes [data-lanes="1"]').click();
+    await yes();
     const k1 = lanes()[0].knots, self = k1.every((p, i) => Math.abs(p[0] + k1[k1.length - 1 - i][0]) < 0.01 && Math.abs(p[1] + k1[k1.length - 1 - i][1]) < 0.01);
     await settle();
     ok &= say(lanes().length === 1 && self && S.undo.length === u0 + 1 && asked === 1 && S.report.ok, `two lanes -> one: ${JSON.stringify(k1)}, its own mirror; one undo step; asked ${asked}; check ${S.report.ok ? 'passes' : (S.report.findings || []).map(f => f.rule + '@' + f.path).join(' ')}`);
     document.querySelector('#tab_lanes [data-lanes="2"]').click();
+    await yes();
     const L2 = lanes();
     await settle();
     ok &= say(L2.length === 2 && L2[1].id === 2 && L2[1].knots.every((p, i) => p[0] === -L2[0].knots[L2[0].knots.length - 1 - i][0]) && asked === 1 && S.report.ok,
@@ -1141,11 +1146,11 @@ const FR = (() => {
     ok &= say(snapshot() === doc0, 'two undos: the lanes as they were');
     edit(() => materialize('bindings'));
     document.querySelector('#tab_lanes [data-lanes="1"]').click();
+    await yes();
     await settle();
     ok &= say(S.doc.base.bindings === 'auto' && asked === 2 && S.report.ok, `with Bindings placed by hand: asked, back to "auto"; check ${S.report.ok ? 'passes' : 'fails'}`);
     undo();
     undo();
-    window.confirm = conf;
     await settle();
     ok &= say(snapshot() === doc0 && S.report.ok, 'undone: as opened');
     // the view keys and the minimap
